@@ -11,6 +11,7 @@ export default function Layout() {
         <nav>
           {user ? (
             <>
+              <Link to="/tools/new" className="btn">Додати оголошення</Link>
               <span className="muted">{user.name}</span>
               <button
                 className="btn btn-link"

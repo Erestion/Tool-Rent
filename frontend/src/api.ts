@@ -35,3 +35,35 @@ export async function api<T>(path: string, options: { method?: string; body?: un
   if (!res.ok) throw new ApiError(data.error ?? 'Помилка запиту', res.status, data.fields)
   return data as T
 }
+
+export interface Category {
+  id: number
+  name: string
+}
+
+export interface ToolSummary {
+  id: number
+  title: string
+  price_per_day: string
+  city: string
+  category_id: number
+  category_name: string
+  photo: string | null
+}
+
+export interface ToolDetails {
+  id: number
+  title: string
+  description: string
+  price_per_day: string
+  deposit: string
+  city: string
+  status: 'pending' | 'active' | 'rejected' | 'inactive'
+  category_id: number
+  category_name: string
+  owner_id: number
+  owner_name: string
+  photos: string[]
+}
+
+export const formatPrice = (v: string | number) => `${Number(v).toLocaleString('uk-UA')} ₴`

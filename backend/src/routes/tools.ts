@@ -1,0 +1,116 @@
+import { Router } from 'express';
+import jwt from 'jsonwebtoken';
+import { z } from 'zod';
+import { query } from '../db.js';
+import { config } from '../config.js';
+import { requireAuth } from '../middleware/auth.js';
+
+export const toolsRouter = Router();
+
+toolsRouter.get('/categories', async (_req, res) => {
+  const { rows } = await query('SELECT id, name FROM categories ORDER BY name');
+  res.json({ categories: rows });
+});
+
+const listSchema = z.object({
+  category: z.coerce.number().int().positive().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(12),
+});
+
+toolsRouter.get('/tools', async (req, res) => {
+  const parsed = listSchema.safeParse(req.query);
+  if (!parsed.success) return res.status(400).json({ error: 'Некоректні параметри запиту' });
+  const { category, page, limit } = parsed.data;
+
+  const params: unknown[] = [];
+  let where = "t.status = 'active'";
+  if (category) {
+    params.push(category);
+    where += ` AND t.category_id = $${params.length}`;
+  }
+
+  const total = await query<{ count: string }>(`SELECT count(*) FROM tools t WHERE ${where}`, params);
+  params.push(limit, (page - 1) * limit);
+  const { rows } = await query(
+    `SELECT t.id, t.title, t.price_per_day, t.city, t.category_id, c.name AS category_name,
+            (SELECT url FROM tool_photos p WHERE p.tool_id = t.id ORDER BY position, id LIMIT 1) AS photo
+       FROM tools t JOIN categories c ON c.id = t.category_id
+      WHERE ${where}
+      ORDER BY t.created_at DESC, t.id DESC
+      LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params,
+  );
+  res.json({ tools: rows, total: Number(total.rows[0].count), page, limit });
+});
+
+toolsRouter.get('/tools/:id', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) return res.status(404).json({ error: 'Інструмент не знайдено' });
+
+  const { rows } = await query(
+    `SELECT t.id, t.title, t.description, t.price_per_day, t.deposit, t.city, t.status,
+            t.category_id, c.name AS category_name, t.owner_id, u.name AS owner_name
+       FROM tools t JOIN categories c ON c.id = t.category_id JOIN users u ON u.id = t.owner_id
+      WHERE t.id = $1`,
+    [id],
+  );
+  const tool = rows[0];
+  if (!tool) return res.status(404).json({ error: 'Інструмент не знайдено' });
+
+  // Неопубліковане оголошення бачить лише власник (модерація — Спринт 3)
+  if (tool.status !== 'active') {
+    const viewer = tryGetUserId(req.headers.authorization);
+    if (viewer !== tool.owner_id) return res.status(404).json({ error: 'Інструмент не знайдено' });
+  }
+
+  const photos = await query('SELECT url FROM tool_photos WHERE tool_id = $1 ORDER BY position, id', [id]);
+  res.json({ tool: { ...tool, photos: photos.rows.map((p) => p.url) } });
+});
+
+function tryGetUserId(header?: string): number | null {
+  if (!header?.startsWith('Bearer ')) return null;
+  try {
+    return (jwt.verify(header.slice(7), config.jwtSecret) as { id: number }).id;
+  } catch {
+    return null;
+  }
+}
+
+const createSchema = z.object({
+  title: z.string().trim().min(3, 'Назва має містити щонайменше 3 символи').max(150),
+  description: z.string().trim().max(5000).default(''),
+  category_id: z.coerce.number({ message: 'Оберіть категорію' }).int().positive('Оберіть категорію'),
+  price_per_day: z.coerce.number({ message: 'Вкажіть ціну' }).positive('Ціна має бути більшою за 0').max(1_000_000),
+  deposit: z.coerce.number().min(0, 'Застава не може бути відʼємною').max(10_000_000).default(0),
+  city: z.string().trim().min(2, 'Вкажіть місто').max(100),
+  photos: z.array(z.string().trim().url('Некоректне посилання на фото')).max(5, 'Не більше 5 фото').default([]),
+});
+
+toolsRouter.post('/tools', requireAuth, async (req, res) => {
+  const parsed = createSchema.safeParse(req.body);
+  if (!parsed.success) {
+    const fields: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = String(issue.path[0] ?? 'form');
+      if (!fields[key]) fields[key] = issue.message;
+    }
+    return res.status(400).json({ error: 'Помилка валідації', fields });
+  }
+  const d = parsed.data;
+
+  const cat = await query('SELECT 1 FROM categories WHERE id = $1', [d.category_id]);
+  if (!cat.rowCount) return res.status(400).json({ error: 'Помилка валідації', fields: { category_id: 'Категорію не знайдено' } });
+
+  const status = config.toolsAutoApprove ? 'active' : 'pending';
+  const { rows } = await query<{ id: number }>(
+    `INSERT INTO tools (owner_id, category_id, title, description, price_per_day, deposit, city, status)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+    [req.user!.id, d.category_id, d.title, d.description, d.price_per_day, d.deposit, d.city, status],
+  );
+  const toolId = rows[0].id;
+  for (const [i, url] of d.photos.entries()) {
+    await query('INSERT INTO tool_photos (tool_id, url, position) VALUES ($1,$2,$3)', [toolId, url, i]);
+  }
+  res.status(201).json({ tool: { id: toolId, status } });
+});

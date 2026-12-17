@@ -29,3 +29,31 @@ input[aria-invalid='true'] { border-color: var(--danger); }
 .form-error { padding: 8px 10px; background: #fdecea; border-radius: 6px; }
 .muted { color: var(--muted); }
 .center { text-align: center; }
+h1 { margin-top: 0; }
+.small { font-size: 13px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 20px; }
+.chip { padding: 6px 14px; border: 1px solid #cfcac4; background: #fff; border-radius: 999px; cursor: pointer; font-size: 14px; }
+.chip.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
+.tool-card { display: block; background: #fff; border-radius: 12px; overflow: hidden; text-decoration: none; color: inherit; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.tool-card:hover { box-shadow: 0 3px 10px rgba(0,0,0,.14); }
+.tool-card img, .no-photo { width: 100%; height: 150px; object-fit: cover; display: block; }
+.no-photo { background: #ece8e3; color: var(--muted); display: flex; align-items: center; justify-content: center; font-size: 14px; }
+.no-photo.big { height: 320px; border-radius: 10px; }
+.tool-card-body { padding: 12px; display: flex; flex-direction: column; gap: 4px; }
+.tool-title { font-weight: 600; }
+.price { font-weight: 700; color: var(--brand-dark); }
+.price.big { font-size: 24px; margin: 8px 0; }
+.pager { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 24px; }
+.tool-page { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+@media (max-width: 720px) { .tool-page { grid-template-columns: 1fr; } }
+.main-photo { width: 100%; height: 320px; object-fit: cover; border-radius: 10px; }
+.thumbs { display: flex; gap: 8px; margin-top: 8px; }
+.thumbs img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; cursor: pointer; opacity: .6; }
+.thumbs img.active { opacity: 1; outline: 2px solid var(--brand); }
+.descr { white-space: pre-wrap; }
+.notice { background: #fff4e0; border: 1px solid #f0d9a8; padding: 8px 12px; border-radius: 8px; margin: 8px 0; font-size: 14px; }
+.form.wide { max-width: 620px; }
+.row { display: flex; gap: 12px; } .row label { flex: 1; }
+select, textarea { padding: 10px 12px; border: 1px solid #cfcac4; border-radius: 8px; font-size: 15px; font-family: inherit; }
+select[aria-invalid='true'], textarea[aria-invalid='true'] { border-color: var(--danger); }

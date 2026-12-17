@@ -1,0 +1,15 @@
+# API
+
+Базовий шлях: `/api`. Авторизація: заголовок `Authorization: Bearer <token>`. Помилки валідації повертаються як `{ "error": "...", "fields": { "поле": "повідомлення" } }`.
+
+| Метод | Шлях | Опис |
+|---|---|---|
+| GET | /api/health | Перевірка стану сервера |
+| POST | /api/register | Реєстрація (`name`, `email`, `password`), повертає `user` і `token` |
+| POST | /api/login | Вхід (`email`, `password`), повертає `user` і `token` |
+| POST | /api/logout | Вихід (потрібен токен; клієнт видаляє токен) |
+| GET | /api/me | Поточний користувач |
+| GET | /api/categories | Список категорій |
+| GET | /api/tools?category=&page=&limit= | Каталог активних оголошень з пагінацією |
+| GET | /api/tools/:id | Картка інструменту (неактивне оголошення бачить лише власник) |
+| POST | /api/tools | Створення оголошення (потрібен токен): `title`, `category_id`, `price_per_day`, `deposit`, `city`, `description`, `photos` (до 5 посилань) |

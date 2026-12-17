@@ -48,12 +48,3 @@ docs/       документація: запуск, API
 ## Документація
 - [Запуск і розробка](docs/SETUP.md)
 - [Опис API](docs/API.md)
-
-## Команда
-| Учасник | Відповідальність |
-|---|---|
-| Ярослав | Backend, керування проєктом |
-| Богус | Frontend |
-| Сергій | Тестування, координація задач між frontend і backend |
-
-Процес: гілка `feature/SCRUM-NN-опис` від `main` → pull request → перевірка CI → рев'ю → merge (Definition of Done).

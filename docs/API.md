@@ -13,3 +13,5 @@
 | GET | /api/tools?category=&page=&limit= | Каталог активних оголошень з пагінацією |
 | GET | /api/tools/:id | Картка інструменту (неактивне оголошення бачить лише власник) |
 | POST | /api/tools | Створення оголошення (потрібен токен): `title`, `category_id`, `price_per_day`, `deposit`, `city`, `description`, `photos` (до 5 посилань) |
+| PATCH | /api/tools/:id/unpublish | Зняття з публікації (лише власник, інакше 403): статус стає `inactive` |
+| DELETE | /api/tools/:id | Видалення оголошення разом із фото (лише власник, інакше 403), відповідь 204 |

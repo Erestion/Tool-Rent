@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, formatPrice, type ToolDetails } from '../api'
+import { useAuth } from '../auth'
 
 const STATUS_LABEL: Record<string, string> = {
   pending: 'Очікує модерації (бачите лише ви)',
@@ -14,6 +15,10 @@ export default function ToolPage() {
   const [notFound, setNotFound] = useState(false)
   const [error, setError] = useState('')
   const [photo, setPhoto] = useState(0)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const { user } = useAuth()
+  const navigate = useNavigate()
 
   useEffect(() => {
     setTool(null)
@@ -23,6 +28,31 @@ export default function ToolPage() {
       .catch((e) => (e instanceof ApiError && e.status === 404 ? setNotFound(true) : setError('Не вдалося завантажити')))
   }, [id])
 
+  const isOwner = !!tool && !!user && user.id === tool.owner_id
+
+  async function unpublish() {
+    setBusy(true)
+    try {
+      await api(`/tools/${id}/unpublish`, { method: 'PATCH' })
+      setTool((t) => (t ? { ...t, status: 'inactive' } : t))
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Не вдалося зняти з публікації')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function remove() {
+    setBusy(true)
+    try {
+      await api(`/tools/${id}`, { method: 'DELETE' })
+      navigate('/')
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Не вдалося видалити')
+      setBusy(false)
+    }
+  }
+
   if (notFound)
     return (
       <section className="card center">
@@ -31,7 +61,7 @@ export default function ToolPage() {
         <Link to="/" className="btn">До каталогу</Link>
       </section>
     )
-  if (error) return <div className="error form-error">{error}</div>
+  if (error && !tool) return <div className="error form-error">{error}</div>
   if (!tool) return <p className="muted">Завантаження…</p>
 
   return (
@@ -63,6 +93,23 @@ export default function ToolPage() {
         <h3>Опис</h3>
         <p className="descr">{tool.description || 'Опис відсутній.'}</p>
         <button className="btn" disabled title="Бронювання зʼявиться в Спринті 2">Забронювати</button>
+        {isOwner && (
+          <div className="owner-actions">
+            <h3>Керування оголошенням</h3>
+            {tool.status === 'active' && (
+              <button className="btn btn-secondary" disabled={busy} onClick={unpublish}>Зняти з публікації</button>
+            )}{' '}
+            {!confirmDelete ? (
+              <button className="btn btn-danger" disabled={busy} onClick={() => setConfirmDelete(true)}>Видалити</button>
+            ) : (
+              <span className="notice">
+                Видалити оголошення назавжди?{' '}
+                <button className="btn btn-danger" disabled={busy} onClick={remove}>Так, видалити</button>{' '}
+                <button className="btn btn-secondary" disabled={busy} onClick={() => setConfirmDelete(false)}>Скасувати</button>
+              </span>
+            )}
+          </div>
+        )}
       </div>
     </article>
   )

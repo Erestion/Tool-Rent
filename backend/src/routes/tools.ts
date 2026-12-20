@@ -14,6 +14,10 @@ toolsRouter.get('/categories', async (_req, res) => {
 
 const listSchema = z.object({
   category: z.coerce.number().int().positive().optional(),
+  q: z.string().trim().max(100).optional(),
+  city: z.string().trim().max(100).optional(),
+  minPrice: z.coerce.number().min(0).optional(),
+  maxPrice: z.coerce.number().min(0).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(12),
 });
@@ -21,13 +25,35 @@ const listSchema = z.object({
 toolsRouter.get('/tools', async (req, res) => {
   const parsed = listSchema.safeParse(req.query);
   if (!parsed.success) return res.status(400).json({ error: 'Некоректні параметри запиту' });
-  const { category, page, limit } = parsed.data;
+  const { category, q, city, minPrice, maxPrice, page, limit } = parsed.data;
+  if (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice) {
+    return res.status(400).json({ error: 'Мінімальна ціна не може перевищувати максимальну' });
+  }
 
   const params: unknown[] = [];
   let where = "t.status = 'active'";
   if (category) {
     params.push(category);
     where += ` AND t.category_id = $${params.length}`;
+  }
+
+  // Екранування спецсимволів LIKE, щоб «%» і «_» шукались як звичайні символи
+  const like = (v: string) => `%${v.replace(/[\\%_]/g, '\\$&')}%`;
+  if (q) {
+    params.push(like(q));
+    where += ` AND t.title ILIKE $${params.length}`;
+  }
+  if (city) {
+    params.push(like(city));
+    where += ` AND t.city ILIKE $${params.length}`;
+  }
+  if (minPrice !== undefined) {
+    params.push(minPrice);
+    where += ` AND t.price_per_day >= $${params.length}`;
+  }
+  if (maxPrice !== undefined) {
+    params.push(maxPrice);
+    where += ` AND t.price_per_day <= $${params.length}`;
   }
 
   const total = await query<{ count: string }>(`SELECT count(*) FROM tools t WHERE ${where}`, params);

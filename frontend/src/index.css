@@ -63,3 +63,9 @@ select[aria-invalid='true'], textarea[aria-invalid='true'] { border-color: var(-
 .btn-danger { background: #c0392b; }
 .btn-danger:hover { background: #a02d21; }
 .owner-actions { margin-top: 24px; padding-top: 12px; border-top: 1px solid #e3e6ea; }
+
+.search-form { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.search-form input { padding: 9px 12px; border: 1px solid #cfd5dc; border-radius: 8px; font-size: 15px; min-width: 0; }
+.search-form input[type=search] { flex: 2 1 220px; }
+.search-form input[type=text] { flex: 1 1 140px; }
+.search-form input[type=number] { flex: 1 1 100px; width: 100px; }

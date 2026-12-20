@@ -162,3 +162,26 @@ describe('Зняття з публікації та видалення (SCRUM-60
     expect((await request(app).delete('/api/tools/99999').set('Authorization', `Bearer ${token}`)).status).toBe(404);
   });
 });
+
+describe('Мої оголошення та повернення в публікацію (SCRUM-60)', () => {
+  it('власник бачить усі свої оголошення, зокрема зняті; чужих не бачить', async () => {
+    const a = await request(app).post('/api/tools').set('Authorization', `Bearer ${token}`).send(validTool());
+    await request(app).post('/api/tools').set('Authorization', `Bearer ${otherToken}`).send(validTool());
+    await request(app).patch(`/api/tools/${a.body.tool.id}/unpublish`).set('Authorization', `Bearer ${token}`);
+    const mine = await request(app).get('/api/my/tools').set('Authorization', `Bearer ${token}`);
+    expect(mine.status).toBe(200);
+    expect(mine.body.tools).toHaveLength(1);
+    expect(mine.body.tools[0].status).toBe('inactive');
+    expect((await request(app).get('/api/my/tools')).status).toBe(401);
+  });
+
+  it('власник повертає оголошення в публікацію, чужий не може (403)', async () => {
+    const a = await request(app).post('/api/tools').set('Authorization', `Bearer ${token}`).send(validTool());
+    const id = a.body.tool.id;
+    await request(app).patch(`/api/tools/${id}/unpublish`).set('Authorization', `Bearer ${token}`);
+    expect((await request(app).patch(`/api/tools/${id}/publish`).set('Authorization', `Bearer ${otherToken}`)).status).toBe(403);
+    const res = await request(app).patch(`/api/tools/${id}/publish`).set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(200);
+    expect(['active', 'pending']).toContain(res.body.tool.status);
+  });
+});

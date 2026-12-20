@@ -1,4 +1,7 @@
 import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cors from 'cors';
 import type { NextFunction, Request, Response } from 'express';
 import { authRouter } from './routes/auth.js';
@@ -12,6 +15,16 @@ export function createApp() {
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   app.use('/api', authRouter);
 app.use('/api', toolsRouter);
+
+  // Демо-режим: якщо зібрано фронтенд (frontend/dist), бекенд сам його роздає
+  const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../frontend/dist');
+  if (fs.existsSync(path.join(dist, 'index.html'))) {
+    app.use(express.static(dist));
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' || req.path.startsWith('/api')) return next();
+      res.sendFile(path.join(dist, 'index.html'));
+    });
+  }
 
   app.use((_req, res) => res.status(404).json({ error: 'Не знайдено' }));
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

@@ -10,7 +10,7 @@
 | POST | /api/logout | Вихід (потрібен токен; клієнт видаляє токен) |
 | GET | /api/me | Поточний користувач |
 | GET | /api/categories | Список категорій |
-| GET | /api/tools?category=&page=&limit= | Каталог активних оголошень з пагінацією |
+| GET | /api/tools?category=&q=&city=&minPrice=&maxPrice=&page=&limit= | Каталог активних оголошень з пагінацією; `q` — пошук за назвою, `city` — місто, `minPrice`/`maxPrice` — ціна за добу (усі фільтри комбінуються, регістр не важливий) |
 | GET | /api/tools/:id | Картка інструменту (неактивне оголошення бачить лише власник) |
 | POST | /api/tools | Створення оголошення (потрібен токен): `title`, `category_id`, `price_per_day`, `deposit`, `city`, `description`, `photos` (до 5 посилань) |
 | PATCH | /api/tools/:id/unpublish | Зняття з публікації (лише власник, інакше 403): статус стає `inactive` |

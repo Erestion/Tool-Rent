@@ -185,3 +185,49 @@ describe('Мої оголошення та повернення в публік�
     expect(['active', 'pending']).toContain(res.body.tool.status);
   });
 });
+
+describe('Пошук та фільтрація (SCRUM-16)', () => {
+  beforeEach(async () => {
+    const cats = (await query('SELECT id FROM categories ORDER BY id LIMIT 2')).rows;
+    const mk = (title: string, city: string, price: number, cat: number) =>
+      request(app).post('/api/tools').set('Authorization', `Bearer ${token}`)
+        .send({ ...validTool(), title, city, price_per_day: price, category_id: cat });
+    await mk('Перфоратор Bosch', 'Дніпро', 250, cats[0].id);
+    await mk('Перфоратор Makita', 'Київ', 400, cats[0].id);
+    await mk('Плиткоріз', 'Дніпро', 150, cats[1].id);
+    await mk('Знижка 50% диск', 'Львів', 100, cats[1].id);
+    await query("UPDATE tools SET status = 'active'");
+  });
+  const get = (qs: string) => request(app).get(`/api/tools?${qs}`);
+
+  it('шукає за назвою без урахування регістру', async () => {
+    const res = await get('q=' + encodeURIComponent('перфоратор'));
+    expect(res.body.total).toBe(2);
+  });
+
+  it('фільтрує за містом та ціною разом із категорією', async () => {
+    expect((await get('city=' + encodeURIComponent('дніпро'))).body.total).toBe(2);
+    expect((await get('minPrice=200&maxPrice=300')).body.total).toBe(1);
+    const cat = (await query('SELECT id FROM categories ORDER BY id LIMIT 1')).rows[0].id;
+    const res = await get(`category=${cat}&city=${encodeURIComponent('Дніпро')}&maxPrice=300`);
+    expect(res.body.total).toBe(1);
+    expect(res.body.tools[0].title).toBe('Перфоратор Bosch');
+  });
+
+  it('нічого не знайдено → порожній список, спецсимволи не діють як шаблон', async () => {
+    expect((await get('q=' + encodeURIComponent('нема такого'))).body).toMatchObject({ tools: [], total: 0 });
+    expect((await get('q=' + encodeURIComponent('%'))).body.total).toBe(1);
+    expect((await get('q=' + encodeURIComponent('_'))).body.total).toBe(0);
+  });
+
+  it('зберігає пагінацію разом із пошуком', async () => {
+    const res = await get('q=' + encodeURIComponent('перфоратор') + '&limit=1&page=2');
+    expect(res.body).toMatchObject({ total: 2, page: 2 });
+    expect(res.body.tools).toHaveLength(1);
+  });
+
+  it('некоректні параметри → 400', async () => {
+    expect((await get('minPrice=500&maxPrice=100')).status).toBe(400);
+    expect((await get('minPrice=abc')).status).toBe(400);
+  });
+});

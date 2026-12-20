@@ -120,3 +120,45 @@ describe('GET /api/tools та /api/tools/:id', () => {
     expect((await request(app).get('/api/tools/abc')).status).toBe(404);
   });
 });
+
+describe('Зняття з публікації та видалення (SCRUM-60)', () => {
+  async function activeTool() {
+    const r = await request(app).post('/api/tools').set('Authorization', `Bearer ${token}`).send(validTool());
+    await query("UPDATE tools SET status = 'active' WHERE id = $1", [r.body.tool.id]);
+    return r.body.tool.id as number;
+  }
+
+  it('власник знімає оголошення з публікації — воно зникає з каталогу', async () => {
+    const id = await activeTool();
+    const res = await request(app).patch(`/api/tools/${id}/unpublish`).set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(200);
+    expect(res.body.tool.status).toBe('inactive');
+    expect((await request(app).get('/api/tools')).body.total).toBe(0);
+    expect((await request(app).get(`/api/tools/${id}`)).status).toBe(404);
+    const own = await request(app).get(`/api/tools/${id}`).set('Authorization', `Bearer ${token}`);
+    expect(own.body.tool.status).toBe('inactive');
+  });
+
+  it('власник видаляє оголошення разом із фото', async () => {
+    const id = await activeTool();
+    const res = await request(app).delete(`/api/tools/${id}`).set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(204);
+    expect((await query('SELECT 1 FROM tools WHERE id = $1', [id])).rowCount).toBe(0);
+    expect((await query('SELECT 1 FROM tool_photos WHERE tool_id = $1', [id])).rowCount).toBe(0);
+  });
+
+  it('чуже оголошення змінити або видалити не можна (403)', async () => {
+    const id = await activeTool();
+    const del = await request(app).delete(`/api/tools/${id}`).set('Authorization', `Bearer ${otherToken}`);
+    const unp = await request(app).patch(`/api/tools/${id}/unpublish`).set('Authorization', `Bearer ${otherToken}`);
+    expect(del.status).toBe(403);
+    expect(unp.status).toBe(403);
+    expect((await query('SELECT status FROM tools WHERE id = $1', [id])).rows[0].status).toBe('active');
+  });
+
+  it('без авторизації 401, неіснуюче оголошення 404', async () => {
+    const id = await activeTool();
+    expect((await request(app).delete(`/api/tools/${id}`)).status).toBe(401);
+    expect((await request(app).delete('/api/tools/99999').set('Authorization', `Bearer ${token}`)).status).toBe(404);
+  });
+});

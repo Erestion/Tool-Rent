@@ -114,3 +114,38 @@ toolsRouter.post('/tools', requireAuth, async (req, res) => {
   }
   res.status(201).json({ tool: { id: toolId, status } });
 });
+
+// Зняття з публікації (SCRUM-60): лише власник
+toolsRouter.patch('/tools/:id/unpublish', requireAuth, async (req, res) => {
+  const tool = await findOwnTool(req, res);
+  if (!tool) return;
+  await query("UPDATE tools SET status = 'inactive' WHERE id = $1", [tool.id]);
+  res.json({ tool: { id: tool.id, status: 'inactive' } });
+});
+
+// Видалення оголошення (SCRUM-60): лише власник; фото видаляються каскадом
+toolsRouter.delete('/tools/:id', requireAuth, async (req, res) => {
+  const tool = await findOwnTool(req, res);
+  if (!tool) return;
+  await query('DELETE FROM tools WHERE id = $1', [tool.id]);
+  res.status(204).end();
+});
+
+async function findOwnTool(req: import('express').Request, res: import('express').Response) {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(404).json({ error: 'Інструмент не знайдено' });
+    return null;
+  }
+  const { rows } = await query<{ id: number; owner_id: number }>('SELECT id, owner_id FROM tools WHERE id = $1', [id]);
+  const tool = rows[0];
+  if (!tool) {
+    res.status(404).json({ error: 'Інструмент не знайдено' });
+    return null;
+  }
+  if (tool.owner_id !== req.user!.id) {
+    res.status(403).json({ error: 'Ви можете змінювати лише власні оголошення' });
+    return null;
+  }
+  return tool;
+}

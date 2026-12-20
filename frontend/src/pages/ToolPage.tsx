@@ -45,7 +45,7 @@ export default function ToolPage() {
   async function publish() {
     setBusy(true)
     try {
-      const r = await api<{ tool: { status: string } }>(`/tools/${id}/publish`, { method: 'PATCH' })
+      const r = await api<{ tool: { status: ToolDetails['status'] } }>(`/tools/${id}/publish`, { method: 'PATCH' })
       setTool((t) => (t ? { ...t, status: r.tool.status } : t))
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Не вдалося опублікувати')

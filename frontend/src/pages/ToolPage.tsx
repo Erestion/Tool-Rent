@@ -42,11 +42,23 @@ export default function ToolPage() {
     }
   }
 
+  async function publish() {
+    setBusy(true)
+    try {
+      const r = await api<{ tool: { status: ToolDetails['status'] } }>(`/tools/${id}/publish`, { method: 'PATCH' })
+      setTool((t) => (t ? { ...t, status: r.tool.status } : t))
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Не вдалося опублікувати')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function remove() {
     setBusy(true)
     try {
       await api(`/tools/${id}`, { method: 'DELETE' })
-      navigate('/')
+      navigate('/my-tools')
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Не вдалося видалити')
       setBusy(false)
@@ -98,6 +110,9 @@ export default function ToolPage() {
             <h3>Керування оголошенням</h3>
             {tool.status === 'active' && (
               <button className="btn btn-secondary" disabled={busy} onClick={unpublish}>Зняти з публікації</button>
+            )}
+            {tool.status === 'inactive' && (
+              <button className="btn" disabled={busy} onClick={publish}>Опублікувати знову</button>
             )}{' '}
             {!confirmDelete ? (
               <button className="btn btn-danger" disabled={busy} onClick={() => setConfirmDelete(true)}>Видалити</button>

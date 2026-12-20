@@ -44,6 +44,19 @@ toolsRouter.get('/tools', async (req, res) => {
   res.json({ tools: rows, total: Number(total.rows[0].count), page, limit });
 });
 
+// Мої оголошення (усі статуси) — SCRUM-60: власник бачить і знятe з публікації
+toolsRouter.get('/my/tools', requireAuth, async (req, res) => {
+  const { rows } = await query(
+    `SELECT t.id, t.title, t.price_per_day, t.city, t.status, t.category_id, c.name AS category_name,
+            (SELECT url FROM tool_photos p WHERE p.tool_id = t.id ORDER BY position, id LIMIT 1) AS photo
+       FROM tools t JOIN categories c ON c.id = t.category_id
+      WHERE t.owner_id = $1
+      ORDER BY t.created_at DESC, t.id DESC`,
+    [req.user!.id],
+  );
+  res.json({ tools: rows });
+});
+
 toolsRouter.get('/tools/:id', async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) return res.status(404).json({ error: 'Інструмент не знайдено' });
@@ -121,6 +134,15 @@ toolsRouter.patch('/tools/:id/unpublish', requireAuth, async (req, res) => {
   if (!tool) return;
   await query("UPDATE tools SET status = 'inactive' WHERE id = $1", [tool.id]);
   res.json({ tool: { id: tool.id, status: 'inactive' } });
+});
+
+// Повернення в публікацію (SCRUM-60): за увімкненої модерації оголошення знову йде на перевірку
+toolsRouter.patch('/tools/:id/publish', requireAuth, async (req, res) => {
+  const tool = await findOwnTool(req, res);
+  if (!tool) return;
+  const status = config.toolsAutoApprove ? 'active' : 'pending';
+  await query('UPDATE tools SET status = $2 WHERE id = $1', [tool.id, status]);
+  res.json({ tool: { id: tool.id, status } });
 });
 
 // Видалення оголошення (SCRUM-60): лише власник; фото видаляються каскадом

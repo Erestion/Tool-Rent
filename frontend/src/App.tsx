@@ -5,6 +5,7 @@ import Home from './pages/Home'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import ToolPage from './pages/ToolPage'
+import MyTools from './pages/MyTools'
 import NewTool from './pages/NewTool'
 
 export default function App() {
@@ -14,6 +15,7 @@ export default function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route path="/" element={<Home />} />
+            <Route path="/my-tools" element={<MyTools />} />
             <Route path="/tools/new" element={<NewTool />} />
             <Route path="/tools/:id" element={<ToolPage />} />
             <Route path="/login" element={<Login />} />

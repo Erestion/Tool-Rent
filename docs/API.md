@@ -25,3 +25,6 @@
 | GET | /api/my/bookings | Мої бронювання (потрібен токен): статус, дати, сума, застава |
 | PATCH | /api/bookings/:id/cancel | Скасування орендарем: лише `pending`/`confirmed`, дата початку пізніше за сьогодні |
 | PATCH | /api/bookings/:id/issue, /return | Лише власник: `confirmed` → `issued` → `returned`, інший порядок — 409 |
+| GET | /api/admin/tools?status=pending | Черга модерації (лише роль `admin`, інакше 403) |
+| PATCH | /api/admin/tools/:id/approve, /reject | Схвалити чи відхилити оголошення `pending` |
+| PATCH | /api/admin/tools/:id/remove | Зняти активне оголошення (статус `rejected`) |

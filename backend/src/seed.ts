@@ -23,6 +23,12 @@ async function main() {
     [owner.name, owner.email, hash],
   );
   const ownerId = u.rows[0].id;
+  // Демо-адміністратор для модерації (лише для локальної розробки та демо)
+  await query(
+    `INSERT INTO users (name, email, password_hash, role) VALUES ('Демо Адмін', 'admin@toolrent.test', $1, 'admin')
+     ON CONFLICT (email) DO NOTHING`,
+    [hash],
+  );
   for (const [title, cat, price, deposit, city, description] of tools) {
     const exists = await query('SELECT 1 FROM tools WHERE title = $1 AND owner_id = $2', [title, ownerId]);
     if (exists.rowCount) continue;
@@ -32,7 +38,7 @@ async function main() {
       [ownerId, title, description, price, deposit, city, cat],
     );
   }
-  console.log(`Seed done. Demo owner: ${owner.email} / ${owner.password}`);
+  console.log(`Seed done. Demo owner: ${owner.email}, admin: admin@toolrent.test, password: ${owner.password}`);
   await pool.end();
 }
 main();

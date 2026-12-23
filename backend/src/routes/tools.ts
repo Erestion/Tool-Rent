@@ -161,7 +161,7 @@ toolsRouter.put('/tools/:id', requireAuth, async (req, res) => {
   if (!cat.rowCount) return res.status(400).json({ error: 'Помилка валідації', fields: { category_id: 'Категорію не знайдено' } });
 
   // За увімкненої модерації змінене активне чи відхилене оголошення перевіряється повторно
-  const recheck = tool.status === 'rejected' || (tool.status === 'active' && !config.toolsAutoApprove);
+  const recheck = tool.status === 'rejected' || (tool.status !== 'pending' && !config.toolsAutoApprove);
   const status = recheck ? 'pending' : tool.status;
 
   await transaction(async (db) => {
@@ -182,6 +182,7 @@ toolsRouter.put('/tools/:id', requireAuth, async (req, res) => {
 toolsRouter.patch('/tools/:id/unpublish', requireAuth, async (req, res) => {
   const tool = await findOwnTool(req, res);
   if (!tool) return;
+  if (tool.status === 'rejected') return res.status(409).json({ error: 'Оголошення відхилене модератором' });
   await query("UPDATE tools SET status = 'inactive' WHERE id = $1", [tool.id]);
   res.json({ tool: { id: tool.id, status: 'inactive' } });
 });
@@ -190,7 +191,7 @@ toolsRouter.patch('/tools/:id/unpublish', requireAuth, async (req, res) => {
 toolsRouter.patch('/tools/:id/publish', requireAuth, async (req, res) => {
   const tool = await findOwnTool(req, res);
   if (!tool) return;
-  const status = config.toolsAutoApprove ? 'active' : 'pending';
+  const status = config.toolsAutoApprove && tool.status !== 'rejected' ? 'active' : 'pending';
   await query('UPDATE tools SET status = $2 WHERE id = $1', [tool.id, status]);
   res.json({ tool: { id: tool.id, status } });
 });

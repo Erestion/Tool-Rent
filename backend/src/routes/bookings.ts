@@ -53,3 +53,19 @@ bookingsRouter.post('/tools/:id/bookings', requireAuth, async (req, res) => {
   );
   res.status(201).json({ booking: rows[0] });
 });
+
+// Зайняті дати для календаря (SCRUM-18): лише підтверджені та видані бронювання
+bookingsRouter.get('/tools/:id/availability', async (req, res) => {
+  const toolId = parseId(req.params.id);
+  const tool = toolId ? await query("SELECT 1 FROM tools WHERE id = $1 AND status = 'active'", [toolId]) : null;
+  if (!tool?.rowCount) return res.status(404).json({ error: 'Інструмент не знайдено' });
+
+  const from = today();
+  const { rows } = await query(
+    `SELECT start_date::text, end_date::text FROM bookings
+      WHERE tool_id = $1 AND status IN ('confirmed', 'issued') AND end_date >= $2
+      ORDER BY start_date`,
+    [toolId, from],
+  );
+  res.json({ today: from, busy: rows });
+});

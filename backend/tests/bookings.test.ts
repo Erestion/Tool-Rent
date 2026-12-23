@@ -47,3 +47,13 @@ describe('Бронювання (SCRUM-19)', () => {
     expect((await book(8, 9)).status).toBe(201);
   });
 });
+
+describe('Календар доступності (SCRUM-18)', () => {
+  it('показує лише підтверджені бронювання', async () => {
+    await setStatus((await book(5, 7)).body.booking.id, 'confirmed');
+    await book(10, 11);
+    const res = await request(app).get(`/api/tools/${toolId}/availability`);
+    expect(res.status).toBe(200);
+    expect(res.body.busy).toEqual([{ start_date: day(5), end_date: day(7) }]);
+  });
+});

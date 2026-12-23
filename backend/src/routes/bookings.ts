@@ -122,3 +122,32 @@ function ownerAction(action: string, from: Status, to: Status) {
 
 ownerAction('confirm', 'pending', 'confirmed');
 ownerAction('reject', 'pending', 'rejected');
+
+// Мої бронювання (SCRUM-23)
+bookingsRouter.get('/my/bookings', requireAuth, async (req, res) => {
+  const { rows } = await query(
+    `${listSql} FROM bookings b JOIN tools t ON t.id = b.tool_id
+      WHERE b.renter_id = $1
+      ORDER BY b.start_date DESC, b.id DESC`,
+    [req.user!.id],
+  );
+  res.json({ bookings: rows });
+});
+
+// Скасувати можна лише бронювання, що ще не розпочалося
+bookingsRouter.patch('/bookings/:id/cancel', requireAuth, async (req, res) => {
+  const id = parseId(req.params.id);
+  const found = id
+    ? await query<{ renter_id: number }>('SELECT renter_id FROM bookings WHERE id = $1', [id])
+    : null;
+  if (!found?.rows[0]) return res.status(404).json({ error: 'Бронювання не знайдено' });
+  if (found.rows[0].renter_id !== req.user!.id) return res.status(403).json({ error: 'Це не ваше бронювання' });
+
+  const updated = await query(
+    `UPDATE bookings SET status = 'cancelled'
+      WHERE id = $1 AND status IN ('pending', 'confirmed') AND start_date > $2`,
+    [id, today()],
+  );
+  if (!updated.rowCount) return res.status(409).json({ error: 'Це бронювання вже не можна скасувати' });
+  res.json({ booking: { id, status: 'cancelled' } });
+});

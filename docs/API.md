@@ -22,3 +22,5 @@
 | GET | /api/tools/:id/availability | Календар: `today` (дати до неї недоступні) та `busy` — зайняті діапазони `{start_date, end_date}` з підтверджених і виданих бронювань |
 | GET | /api/my/tool-bookings | Заявки на мої інструменти (потрібен токен), з `renter_name` |
 | PATCH | /api/bookings/:id/confirm, /reject | Лише власник інструменту, лише для `pending`; перетин дат — 409 |
+| GET | /api/my/bookings | Мої бронювання (потрібен токен): статус, дати, сума, застава |
+| PATCH | /api/bookings/:id/cancel | Скасування орендарем: лише `pending`/`confirmed`, дата початку пізніше за сьогодні |

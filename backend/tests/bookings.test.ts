@@ -78,3 +78,21 @@ describe('Підтвердження та відхилення (SCRUM-21)', () =
     expect((await request(app).delete(`/api/tools/${toolId}`).set(auth(owner))).status).toBe(409);
   });
 });
+
+describe('Мої бронювання та скасування (SCRUM-23)', () => {
+  it('орендар бачить своє бронювання, скасування звільняє дати', async () => {
+    const id = (await book(5, 7)).body.booking.id;
+    await act(id, 'confirm');
+    const list = await request(app).get('/api/my/bookings').set(auth(renter));
+    expect(list.body.bookings[0]).toMatchObject({ id, status: 'confirmed', start_date: day(5) });
+    expect((await act(id, 'cancel', owner)).status).toBe(403);
+    expect((await act(id, 'cancel', renter)).status).toBe(200);
+    expect((await book(5, 7)).status).toBe(201);
+  });
+
+  it('бронювання, що вже почалося, не скасовується', async () => {
+    const id = (await book(5, 7)).body.booking.id;
+    await query('UPDATE bookings SET start_date = $2 WHERE id = $1', [id, day(-2)]);
+    expect((await act(id, 'cancel', renter)).status).toBe(409);
+  });
+});

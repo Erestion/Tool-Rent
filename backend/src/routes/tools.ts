@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
-import { query } from '../db.js';
+import { query, transaction } from '../db.js';
+import { validationError } from '../validation.js';
+import { today } from '../utils.js';
 import { config } from '../config.js';
 import { requireAuth } from '../middleware/auth.js';
 
@@ -128,14 +130,7 @@ const createSchema = z.object({
 
 toolsRouter.post('/tools', requireAuth, async (req, res) => {
   const parsed = createSchema.safeParse(req.body);
-  if (!parsed.success) {
-    const fields: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const key = String(issue.path[0] ?? 'form');
-      if (!fields[key]) fields[key] = issue.message;
-    }
-    return res.status(400).json({ error: 'Помилка валідації', fields });
-  }
+  if (!parsed.success) return validationError(res, parsed.error);
   const d = parsed.data;
 
   const cat = await query('SELECT 1 FROM categories WHERE id = $1', [d.category_id]);
@@ -154,10 +149,40 @@ toolsRouter.post('/tools', requireAuth, async (req, res) => {
   res.status(201).json({ tool: { id: toolId, status } });
 });
 
+// Редагування оголошення (SCRUM-24): лише власник, та сама валідація, що й при створенні
+toolsRouter.put('/tools/:id', requireAuth, async (req, res) => {
+  const tool = await findOwnTool(req, res);
+  if (!tool) return;
+  const parsed = createSchema.safeParse(req.body);
+  if (!parsed.success) return validationError(res, parsed.error);
+  const d = parsed.data;
+
+  const cat = await query('SELECT 1 FROM categories WHERE id = $1', [d.category_id]);
+  if (!cat.rowCount) return res.status(400).json({ error: 'Помилка валідації', fields: { category_id: 'Категорію не знайдено' } });
+
+  // За увімкненої модерації змінене активне чи відхилене оголошення перевіряється повторно
+  const recheck = tool.status === 'rejected' || (tool.status !== 'pending' && !config.toolsAutoApprove);
+  const status = recheck ? 'pending' : tool.status;
+
+  await transaction(async (db) => {
+    await db.query(
+      `UPDATE tools SET category_id = $2, title = $3, description = $4, price_per_day = $5,
+              deposit = $6, city = $7, status = $8 WHERE id = $1`,
+      [tool.id, d.category_id, d.title, d.description, d.price_per_day, d.deposit, d.city, status],
+    );
+    await db.query('DELETE FROM tool_photos WHERE tool_id = $1', [tool.id]);
+    for (const [i, url] of d.photos.entries()) {
+      await db.query('INSERT INTO tool_photos (tool_id, url, position) VALUES ($1,$2,$3)', [tool.id, url, i]);
+    }
+  });
+  res.json({ tool: { id: tool.id, status } });
+});
+
 // Зняття з публікації (SCRUM-60): лише власник
 toolsRouter.patch('/tools/:id/unpublish', requireAuth, async (req, res) => {
   const tool = await findOwnTool(req, res);
   if (!tool) return;
+  if (tool.status === 'rejected') return res.status(409).json({ error: 'Оголошення відхилене модератором' });
   await query("UPDATE tools SET status = 'inactive' WHERE id = $1", [tool.id]);
   res.json({ tool: { id: tool.id, status: 'inactive' } });
 });
@@ -166,7 +191,7 @@ toolsRouter.patch('/tools/:id/unpublish', requireAuth, async (req, res) => {
 toolsRouter.patch('/tools/:id/publish', requireAuth, async (req, res) => {
   const tool = await findOwnTool(req, res);
   if (!tool) return;
-  const status = config.toolsAutoApprove ? 'active' : 'pending';
+  const status = config.toolsAutoApprove && tool.status !== 'rejected' ? 'active' : 'pending';
   await query('UPDATE tools SET status = $2 WHERE id = $1', [tool.id, status]);
   res.json({ tool: { id: tool.id, status } });
 });
@@ -175,6 +200,12 @@ toolsRouter.patch('/tools/:id/publish', requireAuth, async (req, res) => {
 toolsRouter.delete('/tools/:id', requireAuth, async (req, res) => {
   const tool = await findOwnTool(req, res);
   if (!tool) return;
+  const active = await query(
+    `SELECT 1 FROM bookings WHERE tool_id = $1
+       AND (status = 'issued' OR (status = 'confirmed' AND end_date >= $2))`,
+    [tool.id, today()],
+  );
+  if (active.rowCount) return res.status(409).json({ error: 'Є активні бронювання: зніміть оголошення з публікації' });
   await query('DELETE FROM tools WHERE id = $1', [tool.id]);
   res.status(204).end();
 });
@@ -185,7 +216,7 @@ async function findOwnTool(req: import('express').Request, res: import('express'
     res.status(404).json({ error: 'Інструмент не знайдено' });
     return null;
   }
-  const { rows } = await query<{ id: number; owner_id: number }>('SELECT id, owner_id FROM tools WHERE id = $1', [id]);
+  const { rows } = await query<{ id: number; owner_id: number; status: string }>('SELECT id, owner_id, status FROM tools WHERE id = $1', [id]);
   const tool = rows[0];
   if (!tool) {
     res.status(404).json({ error: 'Інструмент не знайдено' });

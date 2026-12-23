@@ -96,3 +96,14 @@ describe('Мої бронювання та скасування (SCRUM-23)', () 
     expect((await act(id, 'cancel', renter)).status).toBe(409);
   });
 });
+
+describe('Видача та повернення (SCRUM-61)', () => {
+  it('статуси змінюються лише по порядку', async () => {
+    const id = (await book(5, 7)).body.booking.id;
+    expect((await act(id, 'issue')).status).toBe(409);
+    await act(id, 'confirm');
+    expect((await act(id, 'return')).status).toBe(409);
+    expect((await act(id, 'issue')).status).toBe(200);
+    expect((await act(id, 'return')).status).toBe(200);
+  });
+});

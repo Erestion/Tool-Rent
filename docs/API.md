@@ -24,3 +24,4 @@
 | PATCH | /api/bookings/:id/confirm, /reject | Лише власник інструменту, лише для `pending`; перетин дат — 409 |
 | GET | /api/my/bookings | Мої бронювання (потрібен токен): статус, дати, сума, застава |
 | PATCH | /api/bookings/:id/cancel | Скасування орендарем: лише `pending`/`confirmed`, дата початку пізніше за сьогодні |
+| PATCH | /api/bookings/:id/issue, /return | Лише власник: `confirmed` → `issued` → `returned`, інший порядок — 409 |

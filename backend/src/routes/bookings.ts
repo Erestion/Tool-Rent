@@ -151,3 +151,7 @@ bookingsRouter.patch('/bookings/:id/cancel', requireAuth, async (req, res) => {
   if (!updated.rowCount) return res.status(409).json({ error: 'Це бронювання вже не можна скасувати' });
   res.json({ booking: { id, status: 'cancelled' } });
 });
+
+// Видача та повернення (SCRUM-61): підтверджено → видано → повернуто
+ownerAction('issue', 'confirmed', 'issued');
+ownerAction('return', 'issued', 'returned');

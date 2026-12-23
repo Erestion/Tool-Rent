@@ -6,6 +6,7 @@ import cors from 'cors';
 import type { NextFunction, Request, Response } from 'express';
 import { authRouter } from './routes/auth.js';
 import { toolsRouter } from './routes/tools.js';
+import { bookingsRouter } from './routes/bookings.js';
 
 export function createApp() {
   const app = express();
@@ -14,7 +15,8 @@ export function createApp() {
 
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   app.use('/api', authRouter);
-app.use('/api', toolsRouter);
+  app.use('/api', toolsRouter);
+  app.use('/api', bookingsRouter);
 
   // Демо-режим: якщо зібрано фронтенд (frontend/dist), бекенд сам його роздає
   const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../frontend/dist');

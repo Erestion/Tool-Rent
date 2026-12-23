@@ -1,0 +1,55 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { query } from '../db.js';
+import { requireAuth } from '../middleware/auth.js';
+import { validationError } from '../validation.js';
+import { parseId, today } from '../utils.js';
+
+export const bookingsRouter = Router();
+
+const isoDate = z.iso.date('Вкажіть дату у форматі РРРР-ММ-ДД');
+const createSchema = z
+  .object({ start_date: isoDate, end_date: isoDate })
+  .refine((d) => d.start_date >= today(), { path: ['start_date'], message: 'Дата початку вже минула' })
+  .refine((d) => d.end_date >= d.start_date, { path: ['end_date'], message: 'Дата завершення раніше за дату початку' })
+  .refine((d) => days(d.start_date, d.end_date) <= 365, { path: ['end_date'], message: 'Не більше 365 діб' });
+
+// Обидві межі включно: з 1 по 1 число — одна доба
+function days(start: string, end: string) {
+  return Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000) + 1;
+}
+
+// Бронювання на обрані дати (SCRUM-19)
+bookingsRouter.post('/tools/:id/bookings', requireAuth, async (req, res) => {
+  const toolId = parseId(req.params.id);
+  const found = toolId
+    ? await query<{ id: number; owner_id: number; price_per_day: string; deposit: string }>(
+        "SELECT id, owner_id, price_per_day, deposit FROM tools WHERE id = $1 AND status = 'active'",
+        [toolId],
+      )
+    : null;
+  const tool = found?.rows[0];
+  if (!tool) return res.status(404).json({ error: 'Інструмент не знайдено' });
+  if (tool.owner_id === req.user!.id) return res.status(403).json({ error: 'Не можна бронювати власний інструмент' });
+
+  const parsed = createSchema.safeParse(req.body);
+  if (!parsed.success) return validationError(res, parsed.error);
+  const { start_date, end_date } = parsed.data;
+
+  const busy = await query(
+    `SELECT 1 FROM bookings WHERE tool_id = $1 AND status IN ('confirmed', 'issued')
+        AND start_date <= $3 AND end_date >= $2`,
+    [tool.id, start_date, end_date],
+  );
+  if (busy.rowCount) return res.status(409).json({ error: 'Інструмент уже заброньовано на ці дати' });
+
+  // Рахуємо в копійках, щоб уникнути похибок дробових чисел
+  const total = (Math.round(Number(tool.price_per_day) * 100) * days(start_date, end_date)) / 100;
+  const { rows } = await query(
+    `INSERT INTO bookings (tool_id, renter_id, start_date, end_date, total_price, deposit)
+     VALUES ($1,$2,$3,$4,$5,$6)
+     RETURNING id, tool_id, start_date::text, end_date::text, total_price, deposit, status`,
+    [tool.id, req.user!.id, start_date, end_date, total, tool.deposit],
+  );
+  res.status(201).json({ booking: rows[0] });
+});

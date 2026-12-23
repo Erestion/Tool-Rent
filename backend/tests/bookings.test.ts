@@ -1,0 +1,49 @@
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import request from 'supertest';
+import { pool, query } from '../src/db.js';
+import { app, auth, createActiveTool, register, resetDb } from './helpers.js';
+
+let owner = '';
+let renter = '';
+let toolId = 0;
+
+const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+const book = (from: number, to: number, token = renter) =>
+  request(app).post(`/api/tools/${toolId}/bookings`).set(auth(token)).send({ start_date: day(from), end_date: day(to) });
+const setStatus = (id: number, status: string) => query('UPDATE bookings SET status = $2 WHERE id = $1', [id, status]);
+
+beforeEach(async () => {
+  await resetDb();
+  owner = await register('owner@example.com');
+  renter = await register('renter@example.com');
+  toolId = await createActiveTool(owner);
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe('Бронювання (SCRUM-19)', () => {
+  it('рахує вартість за добу включно, застава окремо', async () => {
+    const res = await book(5, 7);
+    expect(res.status).toBe(201);
+    expect(res.body.booking.status).toBe('pending');
+    expect(Number(res.body.booking.total_price)).toBe(750);
+    expect(Number(res.body.booking.deposit)).toBe(1000);
+  });
+
+  it('потребує входу і забороняє бронювати власний інструмент', async () => {
+    expect((await request(app).post(`/api/tools/${toolId}/bookings`).send({})).status).toBe(401);
+    expect((await book(5, 7, owner)).status).toBe(403);
+  });
+
+  it('відхиляє минулі та переплутані дати', async () => {
+    expect((await book(-5, -3)).status).toBe(400);
+    expect((await book(7, 5)).status).toBe(400);
+  });
+
+  it('відхиляє дати, зайняті підтвердженим бронюванням', async () => {
+    await setStatus((await book(5, 7)).body.booking.id, 'confirmed');
+    expect((await book(7, 9)).status).toBe(409);
+    expect((await book(8, 9)).status).toBe(201);
+  });
+});

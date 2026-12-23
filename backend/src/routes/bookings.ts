@@ -69,3 +69,56 @@ bookingsRouter.get('/tools/:id/availability', async (req, res) => {
   );
   res.json({ today: from, busy: rows });
 });
+
+const listSql = `SELECT b.id, b.tool_id, t.title AS tool_title, b.start_date::text, b.end_date::text,
+       b.total_price, b.deposit, b.status`;
+
+// Заявки на мої інструменти (SCRUM-21)
+bookingsRouter.get('/my/tool-bookings', requireAuth, async (req, res) => {
+  const { rows } = await query(
+    `${listSql}, u.name AS renter_name
+       FROM bookings b JOIN tools t ON t.id = b.tool_id JOIN users u ON u.id = b.renter_id
+      WHERE t.owner_id = $1
+      ORDER BY b.created_at DESC, b.id DESC`,
+    [req.user!.id],
+  );
+  res.json({ bookings: rows });
+});
+
+type Status = 'pending' | 'confirmed' | 'rejected' | 'cancelled' | 'issued' | 'returned';
+
+// Зміна статусу власником інструменту: дозволена лише з указаного попереднього статусу
+function ownerAction(action: string, from: Status, to: Status) {
+  bookingsRouter.patch(`/bookings/:id/${action}`, requireAuth, async (req, res) => {
+    const id = parseId(req.params.id);
+    const found = id
+      ? await query<{ owner_id: number; status: Status; start_date: string }>(
+          `SELECT t.owner_id, b.status, b.start_date::text FROM bookings b JOIN tools t ON t.id = b.tool_id
+            WHERE b.id = $1`,
+          [id],
+        )
+      : null;
+    const booking = found?.rows[0];
+    if (!booking) return res.status(404).json({ error: 'Бронювання не знайдено' });
+    if (booking.owner_id !== req.user!.id) return res.status(403).json({ error: 'Це не ваш інструмент' });
+    if (booking.status !== from) return res.status(409).json({ error: 'Дія недоступна для поточного статусу' });
+    if (to === 'confirmed' && booking.start_date < today()) {
+      return res.status(409).json({ error: 'Дата початку вже минула' });
+    }
+    try {
+      // Умова на статус захищає від одночасної зміни (наприклад, скасування орендарем)
+      const updated = await query('UPDATE bookings SET status = $2 WHERE id = $1 AND status = $3', [id, to, from]);
+      if (!updated.rowCount) return res.status(409).json({ error: 'Дія недоступна для поточного статусу' });
+    } catch (e) {
+      // 23P01 — порушення обмеження bookings_no_overlap
+      if ((e as { code?: string }).code === '23P01') {
+        return res.status(409).json({ error: 'Інструмент уже заброньовано на ці дати' });
+      }
+      throw e;
+    }
+    res.json({ booking: { id, status: to } });
+  });
+}
+
+ownerAction('confirm', 'pending', 'confirmed');
+ownerAction('reject', 'pending', 'rejected');

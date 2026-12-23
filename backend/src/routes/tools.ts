@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { query, transaction } from '../db.js';
 import { validationError } from '../validation.js';
+import { today } from '../utils.js';
 import { config } from '../config.js';
 import { requireAuth } from '../middleware/auth.js';
 
@@ -198,6 +199,12 @@ toolsRouter.patch('/tools/:id/publish', requireAuth, async (req, res) => {
 toolsRouter.delete('/tools/:id', requireAuth, async (req, res) => {
   const tool = await findOwnTool(req, res);
   if (!tool) return;
+  const active = await query(
+    `SELECT 1 FROM bookings WHERE tool_id = $1
+       AND (status = 'issued' OR (status = 'confirmed' AND end_date >= $2))`,
+    [tool.id, today()],
+  );
+  if (active.rowCount) return res.status(409).json({ error: 'Є активні бронювання: зніміть оголошення з публікації' });
   await query('DELETE FROM tools WHERE id = $1', [tool.id]);
   res.status(204).end();
 });

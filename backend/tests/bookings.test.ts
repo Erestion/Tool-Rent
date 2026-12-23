@@ -57,3 +57,24 @@ describe('Календар доступності (SCRUM-18)', () => {
     expect(res.body.busy).toEqual([{ start_date: day(5), end_date: day(7) }]);
   });
 });
+
+const act = (id: number, action: string, token = owner) => request(app).patch(`/api/bookings/${id}/${action}`).set(auth(token));
+
+describe('Підтвердження та відхилення (SCRUM-21)', () => {
+  it('власник бачить заявку й підтверджує, друга на ті самі дати не проходить', async () => {
+    const first = (await book(5, 7)).body.booking.id;
+    const second = (await book(6, 8)).body.booking.id;
+    const list = await request(app).get('/api/my/tool-bookings').set(auth(owner));
+    expect(list.body.bookings).toHaveLength(2);
+    expect((await act(first, 'confirm')).status).toBe(200);
+    expect((await act(second, 'confirm')).status).toBe(409);
+    expect((await act(second, 'reject')).status).toBe(200);
+  });
+
+  it('орендар не може підтвердити, інструмент з орендою не видаляється', async () => {
+    const id = (await book(5, 7)).body.booking.id;
+    expect((await act(id, 'confirm', renter)).status).toBe(403);
+    await act(id, 'confirm');
+    expect((await request(app).delete(`/api/tools/${toolId}`).set(auth(owner))).status).toBe(409);
+  });
+});

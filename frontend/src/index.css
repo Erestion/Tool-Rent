@@ -69,3 +69,27 @@ select[aria-invalid='true'], textarea[aria-invalid='true'] { border-color: var(-
 .search-form input[type=search] { flex: 2 1 220px; }
 .search-form input[type=text] { flex: 1 1 140px; }
 .search-form input[type=number] { flex: 1 1 100px; width: 100px; }
+
+.booking { margin-top: 20px; }
+.cal { max-width: 320px; margin-bottom: 12px; }
+.cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-wd { text-align: center; font-size: 12px; color: #6b7785; }
+.cal-day { padding: 8px 0; border: 1px solid #e3e6ea; border-radius: 6px; background: #fff; cursor: pointer; font-size: 14px; }
+.cal-day:hover:not(:disabled) { border-color: var(--brand); }
+.cal-day:disabled { color: #b8c0c9; background: #f4f5f7; cursor: default; }
+.cal-day.busy { background: #f6d5d1; color: #8a2a20; }
+.cal-day.sel { background: var(--brand); color: #fff; border-color: var(--brand); }
+.legend { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin: 0 4px 0 8px; vertical-align: middle; }
+.legend.busy { background: #f6d5d1; }
+.legend.sel { background: var(--brand); }
+.table { width: 100%; border-collapse: collapse; margin: 8px 0 24px; }
+.table th, .table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e3e6ea; vertical-align: top; }
+.table .actions { white-space: nowrap; }
+.status { padding: 2px 8px; border-radius: 10px; background: #eef1f5; font-size: 13px; }
+.status-confirmed, .status-returned { background: #d9f0e0; }
+.status-rejected, .status-cancelled { background: #f6d5d1; }
+.status-pending { background: #fff4e0; }
+.status-issued { background: #dbe8fb; }
+.mod-item { display: flex; gap: 16px; margin-bottom: 12px; }
+.mod-item img, .mod-item .no-photo { width: 180px; height: 130px; object-fit: cover; border-radius: 8px; flex: none; }

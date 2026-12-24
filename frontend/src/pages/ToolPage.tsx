@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, formatPrice, type ToolDetails } from '../api'
 import { useAuth } from '../auth'
+import BookingPanel from '../components/BookingPanel'
 
 const STATUS_LABEL: Record<string, string> = {
   pending: 'Очікує модерації (бачите лише ви)',
@@ -104,10 +105,11 @@ export default function ToolPage() {
         <p>Орендодавець: <b>{tool.owner_name}</b></p>
         <h3>Опис</h3>
         <p className="descr">{tool.description || 'Опис відсутній.'}</p>
-        <button className="btn" disabled title="Бронювання зʼявиться в Спринті 2">Забронювати</button>
+        {tool.status === 'active' && <BookingPanel tool={tool} />}
         {isOwner && (
           <div className="owner-actions">
             <h3>Керування оголошенням</h3>
+            <Link to={`/tools/${tool.id}/edit`} className="btn btn-secondary">Редагувати</Link>{' '}
             {tool.status === 'active' && (
               <button className="btn btn-secondary" disabled={busy} onClick={unpublish}>Зняти з публікації</button>
             )}

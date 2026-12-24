@@ -11,7 +11,9 @@ export default function Layout() {
         <nav>
           {user ? (
             <>
+              <Link to="/my-bookings">Мої бронювання</Link>
               <Link to="/my-tools">Мої оголошення</Link>
+              {user.role === 'admin' && <Link to="/admin">Модерація</Link>}
               <Link to="/tools/new" className="btn">Додати оголошення</Link>
               <span className="muted">{user.name}</span>
               <button

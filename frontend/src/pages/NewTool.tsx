@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
-import { api, ApiError, type Category } from '../api'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { api, ApiError, type Category, type ToolDetails } from '../api'
 import { useAuth } from '../auth'
 
 export default function NewTool() {
   const { user, loading } = useAuth()
   const navigate = useNavigate()
+  const { id } = useParams()
+  const editing = !!id
   const [categories, setCategories] = useState<Category[]>([])
   const [v, setV] = useState({ title: '', description: '', category_id: '', price_per_day: '', deposit: '', city: '', photos: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -15,6 +17,23 @@ export default function NewTool() {
   useEffect(() => {
     api<{ categories: Category[] }>('/categories').then((r) => setCategories(r.categories)).catch(() => {})
   }, [])
+
+  useEffect(() => {
+    if (!id) return
+    api<{ tool: ToolDetails }>(`/tools/${id}`)
+      .then(({ tool: t }) =>
+        setV({
+          title: t.title,
+          description: t.description,
+          category_id: String(t.category_id),
+          price_per_day: String(t.price_per_day),
+          deposit: String(t.deposit),
+          city: t.city,
+          photos: t.photos.join('\n'),
+        }),
+      )
+      .catch(() => setFormError('Не вдалося завантажити оголошення'))
+  }, [id])
 
   if (loading) return <p className="muted">Завантаження…</p>
   if (!user) return <Navigate to="/login" replace />
@@ -36,8 +55,8 @@ export default function NewTool() {
 
     setBusy(true)
     try {
-      const r = await api<{ tool: { id: number } }>('/tools', {
-        method: 'POST',
+      const r = await api<{ tool: { id: number } }>(editing ? `/tools/${id}` : '/tools', {
+        method: editing ? 'PUT' : 'POST',
         body: {
           title: v.title.trim(),
           description: v.description.trim(),
@@ -48,7 +67,7 @@ export default function NewTool() {
           photos,
         },
       })
-      navigate(`/tools/${r.tool.id}`)
+      navigate(`/tools/${editing ? id : r.tool.id}`)
     } catch (err) {
       if (err instanceof ApiError) {
         setErrors(err.fields ?? {})
@@ -63,7 +82,7 @@ export default function NewTool() {
 
   return (
     <form className="card form wide" onSubmit={submit} noValidate>
-      <h1>Нове оголошення</h1>
+      <h1>{editing ? 'Редагування оголошення' : 'Нове оголошення'}</h1>
       <label>Назва<input value={v.title} onChange={set('title')} aria-invalid={!!errors.title} />{err('title')}</label>
       <label>Категорія
         <select value={v.category_id} onChange={set('category_id')} aria-invalid={!!errors.category_id}>
@@ -83,7 +102,7 @@ export default function NewTool() {
         {err('photos')}
       </label>
       {formError && <div className="error form-error">{formError}</div>}
-      <button className="btn" disabled={busy}>{busy ? 'Збереження…' : 'Опублікувати'}</button>
+      <button className="btn" disabled={busy}>{busy ? 'Збереження…' : editing ? 'Зберегти зміни' : 'Опублікувати'}</button>
     </form>
   )
 }

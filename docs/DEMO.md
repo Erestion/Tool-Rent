@@ -13,7 +13,7 @@
    ```powershell
    Copy-Item backend\.env.example backend\.env
    ```
-   Відкрийте `backend\.env` і вкажіть свій пароль Postgres у `DATABASE_URL`. Рядок `TOOLS_AUTO_APPROVE=true` залиште: поки не реалізована модерація, нові оголошення одразу з'являються в каталозі.
+   Відкрийте `backend\.env` і вкажіть свій пароль Postgres у `DATABASE_URL`. Рядок `TOOLS_AUTO_APPROVE=true` залиште для демо: нові оголошення одразу з'являються в каталозі. Без нього вони чекають схвалення адміністратора (`admin@toolrent.test`).
 3. Встановіть залежності, створіть таблиці та демо-дані:
    ```powershell
    npm run setup
